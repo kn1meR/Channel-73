@@ -12,33 +12,39 @@ figure, the schematic-derived structure and the EQ against the circuit. It is de
 Not affiliated with, endorsed by, or using any code or assets from AMS Neve or Universal Audio.
 "Neve" and "1073" references in this README describe the hardware being emulated.
 
-![Line input](docs/screenshot-line.png)
+![Channel73](docs/screenshot.png)
 
 ## Controls (mapped from the manual)
 
 | Control | Behaviour in Channel73 |
 |---|---|
-| **MIC / LINE** | Selects the input. Mic and line gain are separate parameters, as in the manual. |
-| **Red knob, mic** | OFF, -20 to -80 (sensitivity labels), 5 dB steps = +20 to +80 dB gain. Clockwise = more gain. OFF mutes. |
-| **Red knob, line** | -20 to +10, 5 dB steps = +20 to -10 dB gain. Counter-clockwise = more gain (as the manual describes). OFF mutes. |
+| **SENSITIVITY** | One stepped switch for both inputs, as on the hardware; there is no separate input selector. Clockwise: OFF, then MIC -20 to -80 (5 dB steps = +20 to +80 dB of gain, clockwise = more), then LINE -20 to +10 (+20 to -10 dB, counter-clockwise = more), then OFF. Turning from the mic range into the line range switches the input. Behind the scenes it sets three automatable parameters (Input Select, Mic Gain, Line Gain). |
 | **Z (impedance)** | LO = 300 Ω; HI = 1.2 kΩ at -20…-50, 600 Ω at -55…-80. On the 10468 transformer LO parallels the primaries for 6 dB more step-up, so with a 150 Ω mic LO is about 3.5–4.4 dB louder than HI (and slightly darker from the heavier load). Mic only. |
 | **PAD** | -20 dB ahead of the mic transformer, mic only (not on the original module; UA's addition). |
 | **HIGH 12 kHz** | ±16 dB, read as the gain at 12 kHz (datasheet range; UA's manual says ±18). Solved from the BA205 board. |
-| **MID** (dual concentric) | Outer ring: OFF, 360, 700, 1.6k, 3.2k, 4.8k, 7.2k. Inner: ±18 dB at the centre frequency. Solved from the BA211 board, so the Q comes from the inductors and resistors: broad at the low positions, tighter towards 7.2 kHz, and it changes with gain. |
-| **LOW** (dual concentric) | Outer ring: OFF, 35, 60, 110, 220 Hz. Inner: ±16 dB, read at half the selected frequency. Solved from the BA205 board, including the overshoot and the dip just above the shelf. |
+| **MID** (dual concentric) | The 17-dot ring is the centre knob's gain scale (0 dB at the top). Outer ring: OFF, 360, 700, 1.6k, 3.2k, 4.8k, 7.2k. Inner: ±18 dB at the centre frequency. Solved from the BA211 board, so the Q comes from the inductors and resistors: broad at the low positions, tighter towards 7.2 kHz, and it changes with gain. |
+| **LOW** (dual concentric) | The 17-dot ring is the centre knob's gain scale. Outer ring: OFF, 35, 60, 110, 220 Hz. Inner: ±16 dB, read at half the selected frequency. Solved from the BA205 board, including the overshoot and the dip just above the shelf. |
 | **LOW CUT** | OFF, 50, 80, 160, 300 Hz, 18 dB/octave. Solved from the BA182/C board (C-L-C with the tapped 10 H inductor, fed through R37 1K2, terminated by 5K1). |
 | **EQL** | EQ in/out (default out). With EQL out, the EQ circuit still colours the signal and its boost settings still change preamp clipping (EQ loading), as the manual notes. |
 | **PHASE** | Polarity invert. |
-| **LEVEL** | Output-stage fader, -∞ to +10 dB, as on UA's console-fader version. Above 0 dB drives the output amplifier. (The rack unit's output pot only attenuates, unity fully clockwise; just keep LEVEL at or below 0 for that behaviour.) |
+| **LEVEL** | Long-throw output-stage fader, -∞ to +10 dB, as on UA's console-fader version. Above 0 dB drives the output amplifier. (The rack unit's output pot only attenuates, unity fully clockwise; just keep LEVEL at or below 0 for that behaviour.) |
 | **OUTPUT** | Clean trim, ±24 dB, after the model (for driving the stages, then matching levels). |
-| **POWER** | True bypass, delayed by the reported latency so nothing shifts in time. |
+| **POWER** | Toggle with pilot lamp. True bypass, delayed by the reported latency so nothing shifts in time. |
 | **OVERSAMPLING** | 1x (0 samples), 2x (3 samples, default), 4x (4 samples). |
 
-Clicking a printed value around a knob jumps to it; double-click a gain knob for 0 dB; clicking
-the MID/LOW gain readout resets it. The window can be resized (fixed aspect).
+The interface is laid out as a tall rack module in signal-flow order (input sensitivity, then
+the EQ, then EQL and PHASE), with a side strip for the controls the module itself doesn't
+carry: MIC Z and PAD toggles (they only work on the mic range of the sensitivity switch), the LEVEL fader, OUTPUT, POWER, oversampling and presets, plus a
+VU meter on the output (0 VU = a sine peaking at -18 dBFS, i.e. 0 dBu in Channel73's
+calibration). Its look is original; it does not copy any manufacturer's panel or logos.
 
-Not reproduced: Unison (needs Apollo hardware), UA's artist presets (10 original presets are
-included instead), and the separate Legacy plug-ins.
+Clicking a printed value around a knob or beside the fader jumps to it; double-click a gain
+knob or the fader for 0 dB; clicking the MID/LOW gain readout resets it. The window can be
+resized (fixed aspect).
+
+Not reproduced: Unison (needs Apollo hardware), UA's artist presets (13 original presets are
+included instead, aimed at vocals: "Track" presets for recording through the mic input at zero
+latency, "Mix" presets for recorded vocals on the line input), and the separate Legacy plug-ins.
 
 ## Signal chain
 
@@ -201,6 +207,6 @@ Source/dsp/CircuitEq.h      BA205/BA211/BA182 EQ boards: nodal analysis, poles/z
 Source/dsp/Oversampler.h    zero-FIR polyphase IIR half-band up/down sampler
 Source/dsp/Channel73Dsp.h   the channel model (framework-independent)
 Source/PluginProcessor.*    JUCE wrapper: parameters, presets, state, latency reporting
-Source/PluginEditor.*       vector-drawn, resizable UI
+Source/PluginEditor.*       vector-drawn, resizable rack-module UI with VU meter
 tests/dsp_tests.cpp         measurement and regression suite
 ```

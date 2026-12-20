@@ -64,6 +64,9 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
+
+    // Output level for the VU meter: mean square of the output, averaged over ~50 ms.
+    float getOutputMeanSquare() const { return vuMeanSquare.load (std::memory_order_relaxed); }
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
 private:
@@ -73,6 +76,8 @@ private:
     c73::Channel73Dsp dsp;
     int currentProgram = 0;
     int reportedLatency = -1;
+    std::atomic<float> vuMeanSquare { 0.0f };
+    double vuState = 0.0;
 
     struct Raw
     {

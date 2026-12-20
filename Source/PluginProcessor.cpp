@@ -18,18 +18,26 @@ struct Preset
     bool eq; float level, out; int quality;
 };
 
-// Original starting points (not reproductions of anyone's presets).
+// Vocal-oriented starting points (original settings, built from common 1073 vocal practice).
+// Columns: mic?, mic idx (1=-20 .. 13=-80), line idx (0=-20 .. 6=+10), Z HI?, pad?,
+//          high dB, mid freq idx (4=3.2k, 5=4.8k), mid dB, low freq idx (4=220), low dB,
+//          low cut idx (1=50, 2=80, 3=160), EQL, level, output, oversampling (0=1x zero latency)
+// "Track" presets assume a mic on the mic input and use 1x so monitoring has no latency;
+// "Mix" presets are for already-recorded vocals on the line input.
 const Preset kPresets[] = {
-    { "Default (clean line)",       false, 7, 4, true,  false,  0, 0,  0, 0,  0, 0, false, 0,   0, 1 },
-    { "Tracking - dynamic mic",     true,  7, 4, true,  false,  0, 0,  0, 0,  0, 1, false, 0,   0, 0 },
-    { "Tracking - ribbon mic (Z LO)", true, 9, 4, false, false,  2, 0,  0, 0,  0, 1, true,  0,   0, 0 },
-    { "Vocal sheen",                false, 7, 3, true,  false,  4, 4,  2, 0,  0, 2, true,  0,  -5, 1 },
-    { "Acoustic air",               false, 7, 4, true,  false,  5, 1, -3, 0,  0, 2, true,  0,   0, 1 },
-    { "Kick weight",                false, 7, 3, true,  false,  0, 1, -4, 2,  5, 0, true,  0,  -5, 1 },
-    { "Snare crack",                false, 7, 2, true,  false,  2, 5,  4, 3,  2, 2, true,  0, -10, 1 },
-    { "Bass DI grit",               false, 7, 0, true,  false,  0, 2,  3, 3,  3, 1, true,  0, -19, 2 },
-    { "Drum bus drive",             false, 7, 1, true,  false,  3, 2, -2, 2,  3, 0, true,  0, -15, 2 },
-    { "Output stage push",          false, 7, 4, true,  false,  0, 0,  0, 0,  0, 0, false, 8,  -8, 2 },
+    { "Default (clean line)",                          false, 7, 4, true,  false, 0.0f, 0, 0.0f, 0,  0.0f, 0, false, 0,   0, 1 },
+    { "Track: start here (HPF 160)",          true, 5, 4, true,  false, 2.0f, 4, 1.5f, 4, -1.5f, 3, true,  0,   0, 0 },
+    { "Track: fuller voice (HPF 80)",         true, 5, 4, true,  false, 2.0f, 4, 1.5f, 4, -1.0f, 2, true,  0,   0, 0 },
+    { "Track: thin voice (HPF 50)",           true, 6, 4, true,  false, 1.5f, 4, 1.0f, 0,  0.0f, 1, true,  0,   0, 0 },
+    { "Track: female presence",               true, 5, 4, true,  false, 3.0f, 4, 2.5f, 4, -1.5f, 3, true,  0,   0, 0 },
+    { "Track: warm baritone",                 true, 6, 4, true,  false, 2.0f, 4, 1.0f, 0,  0.0f, 2, true,  0,   0, 0 },
+    { "Track: dense mix (4.8k)", true, 5, 4, true, false, 2.5f, 5, 2.0f, 4, -1.5f, 2, true,  0,   0, 0 },
+    { "Track: untreated room",     true, 4, 4, true,  false, 1.5f, 4, 1.5f, 4, -2.0f, 3, true,  0,   0, 0 },
+    { "Track: de-mud (220 cut)",              true, 5, 4, true,  false, 2.0f, 4, 1.0f, 4, -3.0f, 3, true,  0,   0, 0 },
+    { "Track: ribbon mic (Z LO)",             true, 8, 4, false, false, 3.0f, 4, 2.0f, 4, -1.0f, 2, true,  0,   0, 0 },
+    { "Mix: vocal polish (line)",                     false, 7, 4, true,  false, 2.5f, 4, 1.5f, 4, -1.5f, 2, true,  0,   0, 1 },
+    { "Mix: vocal air (line)",                        false, 7, 4, true,  false, 3.0f, 0, 0.0f, 0,  0.0f, 2, true,  0,   0, 1 },
+    { "Mix: vocal colour, driven",             false, 7, 2, true,  false, 2.0f, 4, 1.5f, 4, -1.0f, 3, true,  0, -10, 1 },
 };
 
 } // namespace
@@ -145,6 +153,24 @@ void Channel73Processor::run (juce::AudioBuffer<float>& buffer, bool forceBypass
         setLatencySamples (lat); // host is notified asynchronously
     }
     dsp.process (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples());
+
+    // VU metering: block mean square across channels, then a 50 ms average (the meter's
+    // needle adds the rest of the VU ballistics on the UI side)
+    const int n = buffer.getNumSamples(), nch = juce::jmax (1, getTotalNumOutputChannels());
+    if (n > 0)
+    {
+        double sum = 0.0;
+        for (int c = 0; c < nch && c < buffer.getNumChannels(); ++c)
+        {
+            const float* d = buffer.getReadPointer (c);
+            for (int i = 0; i < n; ++i) sum += (double) d[i] * d[i];
+        }
+        const double ms = sum / (double) (n * nch);
+        const double fs = getSampleRate() > 0 ? getSampleRate() : 48000.0;
+        vuState += (1.0 - std::exp (-(double) n / (0.05 * fs))) * (ms - vuState);
+        if (! std::isfinite (vuState)) vuState = 0.0;
+        vuMeanSquare.store ((float) vuState, std::memory_order_relaxed);
+    }
 }
 
 void Channel73Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
